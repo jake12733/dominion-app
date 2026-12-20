@@ -107,6 +107,8 @@ const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256'
   const link = (id, url) => { const a = document.getElementById(id); if (url) a.href = url; else a.classList.add('off'), a.setAttribute('aria-disabled', 'true'); };
   link('m-vm', vm); link('pc-vm', vm); link('m-pc', p && `https://${p}.ts.net:8443/#install`);
   document.body.classList.toggle('nokey', !v);
+  if (v && got.has('go')) location.replace(`https://${v}.cloudfront.net/dominion/`);   // 바로 보기 링크(#v=…&go=1): 지문이 맞는 가상서버로만 감
+
 })();
 </script>
 </body>
