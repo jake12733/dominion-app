@@ -108,6 +108,7 @@ const sha = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256'
   link('m-vm', vm); link('pc-vm', vm); link('m-pc', p && `https://${p}.ts.net:8443/#install`);
   document.body.classList.toggle('nokey', !v);
   if (v && got.has('go')) location.replace(`https://${v}.cloudfront.net/dominion/`);   // 바로 보기 링크(#v=…&go=1): 지문이 맞는 가상서버로만 감
+  const s = got.get('s'); if (p && /^[\w-]{43}$/.test(s || '')) location.replace(`https://${p}.ts.net:8443/s/${s}`);   // 내 계정 링크(#p=…&s=…): 지문이 맞는 집 PC Dominion 으로만. 열쇠는 # 뒤라 GitHub·메신저 미리보기에 안 감, 한 번 쓰면 끝
 
 })();
 </script>
