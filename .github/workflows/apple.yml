@@ -1,5 +1,5 @@
 # DOMINION 브라우저 맥판(dmg)·아이폰판(ipa) 만들기 (12-26): 집 PC 의 브라우저-출시.ps1 이 소스(apple-src.tgz)를 apple 릴리스에 올리고 이것을 돌림.
-# 결과는 apple 릴리스에 덮어씀 (최신 표시 안 함: 윈도우·안드로이드 자동 업데이트는 releases/latest 를 봄). 켜서 찍은 그림은 Actions 결과물(apple-shots).
+# 12-26 애플 실리콘 빌드 서버가 모자라 두 번 못 잡혀 인텔 맥 빌드 서버로 (만드는 것은 둘 다 같음). 결과는 apple 릴리스에 덮어씀 (최신 표시 안 함: 윈도우·안드로이드 자동 업데이트는 releases/latest 를 봄). 켜서 찍은 그림은 Actions 결과물(apple-shots).
 name: apple
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - name: 소스 받기
         run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
@@ -26,8 +26,9 @@ jobs:
         continue-on-error: true
         run: |
           mkdir -p shots
-          codesign -dv out/mac-arm64/Dominion.app 2>&1 | tail -n 4
-          open out/mac-arm64/Dominion.app
+          app=out/mac-arm64/Dominion.app; [ "$(uname -m)" = x86_64 ] && app=out/mac/Dominion.app   # 빌드 서버 칩에 맞는 쪽을 켬
+          codesign -dv "$app" 2>&1 | tail -n 4
+          open "$app"
           sleep 25
           pgrep -fl Dominion || echo '안 켜짐'
           screencapture -x shots/mac.png
@@ -44,7 +45,7 @@ jobs:
           gh release upload apple out/Dominion-Mac-arm64.dmg out/Dominion-Mac-x64.dmg out/mac.json --clobber -R "$GITHUB_REPOSITORY"
 
   ios:
-    runs-on: macos-15
+    runs-on: macos-15-intel
     steps:
       - name: 소스 받기
         run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
