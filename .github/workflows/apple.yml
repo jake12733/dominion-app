@@ -1,0 +1,92 @@
+# DOMINION 브라우저 맥판(dmg)·아이폰판(ipa) 만들기 (12-26): 집 PC 의 브라우저-출시.ps1 이 소스(apple-src.tgz)를 apple 릴리스에 올리고 이것을 돌림.
+# 결과는 apple 릴리스에 덮어씀 (최신 표시 안 함: 윈도우·안드로이드 자동 업데이트는 releases/latest 를 봄). 켜서 찍은 그림은 Actions 결과물(apple-shots).
+name: apple
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - name: 소스 받기
+        run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 맥 앱 만들기 (애플 실리콘 · 인텔)
+        working-directory: src/app
+        run: |
+          npm ci --no-audit --no-fund
+          npx electron-builder --mac --publish never -c.directories.output=../../out
+          ls -la ../../out
+      - name: 켜 보고 찍기
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          codesign -dv out/mac-arm64/Dominion.app 2>&1 | tail -n 4
+          open out/mac-arm64/Dominion.app
+          sleep 25
+          pgrep -fl Dominion || echo '안 켜짐'
+          screencapture -x shots/mac.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-shots-mac
+          path: shots
+          if-no-files-found: ignore
+      - name: apple 릴리스에 올리기
+        run: |
+          v=$(node -p "require('./src/app/package.json').version")
+          printf '{"version":"%s","built":"%s"}\n' "$v" "$(date -u +%FT%TZ)" > out/mac.json
+          gh release upload apple out/Dominion-Mac-arm64.dmg out/Dominion-Mac-x64.dmg out/mac.json --clobber -R "$GITHUB_REPOSITORY"
+
+  ios:
+    runs-on: macos-15
+    steps:
+      - name: 소스 받기
+        run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
+      - name: 광고 막는 목록 · 아이콘
+        working-directory: src/ios-browser
+        run: |
+          curl -fsSL 'https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext' -o hosts.txt || : > hosts.txt
+          python3 - <<'PY'
+          import json, re
+          ds = sorted({l.strip().lower() for l in open('hosts.txt') if re.fullmatch(r'[a-z0-9.-]+\.[a-z]{2,}', l.strip().lower())})
+          rules = [{"trigger": {"url-filter": "^https?://([^/]*\\.)?" + d.replace('.', '\\.') + "[/:]", "load-type": ["third-party"]}, "action": {"type": "block"}} for d in ds]
+          json.dump(rules, open('Sources/blocklist.json', 'w'))
+          print('막는 곳', len(rules))
+          PY
+          sips -z 1024 1024 ../app/icon.png --out Sources/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          v=$(python3 -c "import json;print(json.load(open('../app/package.json'))['version'])")
+          sed -i '' "s/MARKETING_VERSION: \"1.0.0\"/MARKETING_VERSION: \"$v\"/; s/CURRENT_PROJECT_VERSION: \"1\"/CURRENT_PROJECT_VERSION: \"$GITHUB_RUN_NUMBER\"/" project.yml
+          brew install xcodegen >/dev/null
+          xcodegen generate
+      - name: 아이폰 앱 만들기 (서명 없음)
+        working-directory: src/ios-browser
+        run: |
+          xcodebuild -project Dominion.xcodeproj -scheme Dominion -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build -quiet
+          mkdir Payload && cp -R build/Build/Products/Release-iphoneos/Dominion.app Payload/ && zip -qry ../../Dominion-iOS.ipa Payload
+          ls -la ../../Dominion-iOS.ipa
+      - name: 시뮬레이터에서 켜 보고 찍기
+        continue-on-error: true
+        working-directory: src/ios-browser
+        run: |
+          mkdir -p ../../shots
+          xcodebuild -project Dominion.xcodeproj -scheme Dominion -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath sim build -quiet
+          dev=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k in d for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$dev"
+          xcrun simctl install "$dev" sim/Build/Products/Release-iphonesimulator/Dominion.app
+          xcrun simctl launch "$dev" ai.dominion.browser
+          sleep 30
+          xcrun simctl io "$dev" screenshot ../../shots/ios.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apple-shots-ios
+          path: shots
+          if-no-files-found: ignore
+      - name: apple 릴리스에 올리기
+        run: gh release upload apple Dominion-iOS.ipa --clobber -R "$GITHUB_REPOSITORY"
