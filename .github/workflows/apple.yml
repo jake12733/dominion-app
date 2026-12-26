@@ -1,5 +1,5 @@
 # DOMINION 브라우저 맥판(dmg)·아이폰판(ipa) 만들기 (12-26): 집 PC 의 브라우저-출시.ps1 이 소스(apple-src.tgz)를 apple 릴리스에 올리고 이것을 돌림.
-# 12-26 애플 실리콘 빌드 서버가 모자라 두 번 못 잡혀 인텔 맥 빌드 서버로 (만드는 것은 둘 다 같음). 결과는 apple 릴리스에 덮어씀 (최신 표시 안 함: 윈도우·안드로이드 자동 업데이트는 releases/latest 를 봄). 켜서 찍은 그림은 Actions 결과물(apple-shots).
+# 12-26 아이폰은 인텔 맥 빌드 서버(애플 실리콘 서버가 모자라 두 번 못 잡힘), 맥은 애플 실리콘 서버. 결과는 apple 릴리스에 덮어씀 (최신 표시 안 함: 윈도우·안드로이드 자동 업데이트는 releases/latest 를 봄). 켜서 찍은 그림은 Actions 결과물(apple-shots).
 name: apple
 on:
   workflow_dispatch:
@@ -9,7 +9,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   mac:
-    runs-on: macos-15-intel
+    runs-on: macos-15   # 인텔 서버의 dmg 만들기(dmgbuild x86_64)는 struct.error 로 실패해 애플 실리콘 서버에서
     steps:
       - name: 소스 받기
         run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
