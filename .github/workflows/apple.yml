@@ -9,7 +9,7 @@ env:
   GH_TOKEN: ${{ github.token }}
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: 소스 받기
         run: gh release download apple -p apple-src.tgz -R "$GITHUB_REPOSITORY" && mkdir src && tar -xzf apple-src.tgz -C src
